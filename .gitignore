@@ -1,0 +1,32 @@
+## .NET Build & Output
+bin/
+obj/
+out/
+publish/
+[Tt]est[Rr]esults/
+*.trx
+*.coverage
+
+## Visual Studio / Rider / VS Code
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.cache
+
+## Runtime, Backups & Diagnostics
+*.bak
+*.tmp
+*.dmp
+*.log
+*.meta.json
+AstroInventoryBackups/
+
+## OS Files
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+.DS_Store
