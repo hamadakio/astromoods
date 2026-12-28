@@ -1,0 +1,88 @@
+[
+  {
+    "id": "kit-exploration",
+    "name": "Kit Exploração",
+    "description": "Ideal para longas expedições em qualquer planeta com O₂ portátil, energia contínua e luz.",
+    "icon": "rocket",
+    "isBuiltIn": true,
+    "clearBeforeApply": true,
+    "entries": [
+      { "slotId": "main_0", "itemId": "portable_oxygenator", "amount": 1 },
+      { "slotId": "main_1", "itemId": "qt_rtg", "amount": 1 },
+      { "slotId": "main_2", "itemId": "small_canister", "amount": 100 },
+      { "slotId": "main_3", "itemId": "tether_bundle", "amount": 100 },
+      { "slotId": "main_4", "itemId": "beacon", "amount": 1 },
+      { "slotId": "main_5", "itemId": "packager", "amount": 1 },
+      { "slotId": "main_6", "itemId": "hydrazine", "amount": 100 },
+      { "slotId": "main_7", "itemId": "hydrazine", "amount": 100 },
+      { "slotId": "aux_left", "itemId": "worklight", "amount": 1 },
+      { "slotId": "aux_right", "itemId": "hoverboard", "amount": 1 },
+      { "slotId": "tool_0", "itemId": "augment_boost", "amount": 1 },
+      { "slotId": "tool_1", "itemId": "augment_wide", "amount": 1 },
+      { "slotId": "tool_2", "itemId": "augment_drill_3", "amount": 1 }
+    ]
+  },
+  {
+    "id": "kit-starter-base",
+    "name": "Kit Base Inicial",
+    "description": "Recursos essenciais para levantar rapidamente sua primeira base ou posto avançado.",
+    "icon": "box",
+    "isBuiltIn": true,
+    "clearBeforeApply": true,
+    "entries": [
+      { "slotId": "main_0", "itemId": "compound", "amount": 100 },
+      { "slotId": "main_1", "itemId": "compound", "amount": 100 },
+      { "slotId": "main_2", "itemId": "resin", "amount": 100 },
+      { "slotId": "main_3", "itemId": "resin", "amount": 100 },
+      { "slotId": "main_4", "itemId": "aluminum", "amount": 100 },
+      { "slotId": "main_5", "itemId": "copper", "amount": 100 },
+      { "slotId": "main_6", "itemId": "tether_bundle", "amount": 100 },
+      { "slotId": "main_7", "itemId": "beacon", "amount": 1 },
+      { "slotId": "aux_left", "itemId": "small_solar", "amount": 1 },
+      { "slotId": "aux_right", "itemId": "small_wind", "amount": 1 }
+    ]
+  },
+  {
+    "id": "kit-deep-mining",
+    "name": "Kit Mineração Profunda",
+    "description": "Preparado para atingir o núcleo planetário com Broca 3, dinamite e recipientes cheios.",
+    "icon": "drill",
+    "isBuiltIn": true,
+    "clearBeforeApply": true,
+    "entries": [
+      { "slotId": "main_0", "itemId": "small_canister", "amount": 100 },
+      { "slotId": "main_1", "itemId": "small_canister", "amount": 100 },
+      { "slotId": "main_2", "itemId": "tether_bundle", "amount": 100 },
+      { "slotId": "main_3", "itemId": "tether_bundle", "amount": 100 },
+      { "slotId": "main_4", "itemId": "packager", "amount": 1 },
+      { "slotId": "main_5", "itemId": "dynamite", "amount": 1 },
+      { "slotId": "main_6", "itemId": "qt_rtg", "amount": 1 },
+      { "slotId": "main_7", "itemId": "oxygen_tank", "amount": 100 },
+      { "slotId": "aux_left", "itemId": "worklight", "amount": 1 },
+      { "slotId": "aux_right", "itemId": "small_battery", "amount": 100 },
+      { "slotId": "tool_0", "itemId": "augment_drill_3", "amount": 1 },
+      { "slotId": "tool_1", "itemId": "augment_boost", "amount": 1 },
+      { "slotId": "tool_2", "itemId": "augment_wide", "amount": 1 }
+    ]
+  },
+  {
+    "id": "kit-power-mobility",
+    "name": "Kit Mobilidade & Energia",
+    "description": "Máxima velocidade de deslocamento com Jetpack de Hidrazina, Hoverboard e QT-RTGs.",
+    "icon": "energy",
+    "isBuiltIn": true,
+    "clearBeforeApply": true,
+    "entries": [
+      { "slotId": "main_0", "itemId": "hydrazine", "amount": 100 },
+      { "slotId": "main_1", "itemId": "hydrazine", "amount": 100 },
+      { "slotId": "main_2", "itemId": "hydrazine", "amount": 100 },
+      { "slotId": "main_3", "itemId": "hydrazine_jetpack", "amount": 100 },
+      { "slotId": "main_4", "itemId": "qt_rtg", "amount": 1 },
+      { "slotId": "main_5", "itemId": "qt_rtg", "amount": 1 },
+      { "slotId": "main_6", "itemId": "portable_oxygenator", "amount": 1 },
+      { "slotId": "main_7", "itemId": "small_battery", "amount": 100 },
+      { "slotId": "aux_left", "itemId": "hoverboard", "amount": 1 },
+      { "slotId": "aux_right", "itemId": "worklight", "amount": 1 }
+    ]
+  }
+]

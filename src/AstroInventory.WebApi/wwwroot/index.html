@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AstroInventory — Gerenciador EXO Dynamics</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@400;500;600;700;800&family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/theme-astroneer.css">
+  <link rel="stylesheet" href="/css/layout.css">
+</head>
+<body>
+  <div class="starfield" aria-hidden="true"></div>
+
+  <div class="app-shell">
+    <!-- Top HUD -->
+    <header id="hud-bar" class="hud-bar glass-panel" aria-label="Barra de status EXO Dynamics"></header>
+
+    <!-- Diagnostic / Context banner -->
+    <div id="context-banner" class="context-banner hidden" role="status" aria-live="polite"></div>
+
+    <!-- Main 2-column workspace -->
+    <main class="workspace-grid">
+      <!-- Left Column: Interactive Backpack -->
+      <section class="glass-panel backpack-panel" aria-labelledby="backpack-title">
+        <div class="panel-header">
+          <div>
+            <h2 id="backpack-title" class="panel-title">Mochila EXO</h2>
+            <p class="panel-subtitle" id="backpack-subtitle">13 slots • Arraste ou clique para equipar</p>
+          </div>
+          <div class="panel-actions">
+            <button id="btn-refresh" type="button" class="btn btn-ghost btn-sm" title="Atualizar estado">↻ Atualizar</button>
+            <button id="btn-clear-backpack" type="button" class="btn btn-danger-ghost btn-sm" title="Limpar mochila">Limpar</button>
+          </div>
+        </div>
+        <div id="backpack-view" class="backpack-stage"></div>
+      </section>
+
+      <!-- Right Column: Item Catalog -->
+      <section class="glass-panel catalog-panel" aria-labelledby="catalog-title">
+        <div class="panel-header">
+          <div>
+            <h2 id="catalog-title" class="panel-title">Catálogo de Itens</h2>
+            <p class="panel-subtitle" id="catalog-subtitle">Carregando catálogo...</p>
+          </div>
+          <label class="toggle-chip" id="spawn-near-wrapper" title="No modo Tempo Real, spawna à frente do jogador">
+            <input type="checkbox" id="chk-spawn-near">
+            <span>Perto do jogador</span>
+          </label>
+        </div>
+        <div id="catalog-panel" class="catalog-content"></div>
+      </section>
+    </main>
+
+    <!-- Bottom Panel: Kits / Presets -->
+    <section class="glass-panel presets-panel" aria-labelledby="presets-title">
+      <div class="panel-header">
+        <div>
+          <h2 id="presets-title" class="panel-title">Kits & Presets</h2>
+          <p class="panel-subtitle">Aplique conjuntos completos com 1 clique ou salve sua mochila atual</p>
+        </div>
+        <button id="btn-save-kit" type="button" class="btn btn-accent btn-sm">+ Salvar Mochila como Kit</button>
+      </div>
+      <div id="presets-grid" class="presets-grid"></div>
+    </section>
+  </div>
+
+  <!-- Native Modal: Slot Inspector -->
+  <dialog id="slot-inspector-dialog" class="exo-dialog" aria-labelledby="inspector-title">
+    <form method="dialog" class="dialog-card" id="inspector-form">
+      <div class="dialog-header">
+        <h3 id="inspector-title">Inspecionar Slot</h3>
+        <button type="submit" value="cancel" class="icon-close-btn" aria-label="Fechar">✕</button>
+      </div>
+      <div id="inspector-body" class="dialog-body"></div>
+      <div class="dialog-footer" id="inspector-footer"></div>
+    </form>
+  </dialog>
+
+  <!-- Native Modal: Save Manager & Backups -->
+  <dialog id="save-manager-dialog" class="exo-dialog exo-dialog-lg" aria-labelledby="save-manager-title">
+    <div class="dialog-card">
+      <div class="dialog-header">
+        <div>
+          <h3 id="save-manager-title">Gerenciador de Saves & Backups</h3>
+          <p class="dialog-subtitle">Backup automático obrigatório (.bak) antes de qualquer gravação</p>
+        </div>
+        <button type="button" id="btn-close-save-modal" class="icon-close-btn" aria-label="Fechar">✕</button>
+      </div>
+      <div id="save-manager-body" class="dialog-body"></div>
+    </div>
+  </dialog>
+
+  <!-- Native Modal: Save Preset -->
+  <dialog id="preset-create-dialog" class="exo-dialog" aria-labelledby="preset-create-title">
+    <form id="preset-create-form" class="dialog-card">
+      <div class="dialog-header">
+        <h3 id="preset-create-title">Salvar Mochila como Kit</h3>
+        <button type="button" id="btn-close-preset-modal" class="icon-close-btn" aria-label="Fechar">✕</button>
+      </div>
+      <div class="dialog-body form-stack">
+        <label class="field-label">
+          Nome do Kit
+          <input type="text" id="preset-name-input" class="exo-input" maxlength="60" placeholder="Ex.: Meu Kit Caverna" required>
+        </label>
+        <label class="field-label">
+          Descrição
+          <input type="text" id="preset-desc-input" class="exo-input" maxlength="140" placeholder="Opcional">
+        </label>
+        <label class="checkbox-row">
+          <input type="checkbox" id="preset-clear-check" checked>
+          <span>Limpar mochila antes de aplicar este kit</span>
+        </label>
+      </div>
+      <div class="dialog-footer">
+        <button type="button" id="btn-cancel-preset-modal" class="btn btn-ghost">Cancelar</button>
+        <button type="submit" class="btn btn-primary">Salvar Kit</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Native Modal: Edit Bytes -->
+  <dialog id="bytes-dialog" class="exo-dialog" aria-labelledby="bytes-dialog-title">
+    <form id="bytes-form" class="dialog-card">
+      <div class="dialog-header">
+        <h3 id="bytes-dialog-title">Ajustar Bytes de Pesquisa</h3>
+        <button type="button" id="btn-close-bytes-modal" class="icon-close-btn" aria-label="Fechar">✕</button>
+      </div>
+      <div class="dialog-body form-stack">
+        <label class="field-label">
+          Quantidade de Bytes
+          <input type="number" id="bytes-input" class="exo-input" min="0" max="99999999" step="100" required>
+        </label>
+        <div class="quick-bytes-row">
+          <button type="button" class="btn btn-ghost btn-sm" data-bytes="10000">10.000</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-bytes="50000">50.000</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-bytes="250000">250.000</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-bytes="1000000">1.000.000</button>
+        </div>
+      </div>
+      <div class="dialog-footer">
+        <button type="button" id="btn-cancel-bytes-modal" class="btn btn-ghost">Cancelar</button>
+        <button type="submit" class="btn btn-accent">Aplicar Bytes</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+  <script src="/lib/signalr/signalr.min.js" defer></script>
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

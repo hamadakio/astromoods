@@ -1,0 +1,277 @@
+/* Astroneer / EXO Dynamics Design System Tokens */
+:root {
+  --bg-deep: #0B132B;
+  --bg-panel: #131B2E;
+  --bg-glass: rgba(19, 27, 46, 0.78);
+  --bg-card: rgba(27, 39, 66, 0.72);
+  --bg-card-hover: rgba(36, 54, 92, 0.9);
+  --bg-slot-empty: rgba(11, 19, 43, 0.68);
+
+  --border-subtle: rgba(148, 163, 184, 0.16);
+  --border-cyan: rgba(0, 212, 255, 0.42);
+  --border-strong: rgba(0, 212, 255, 0.78);
+
+  --accent-cyan: #00D4FF;
+  --accent-exo: #FFD166;
+  --accent-oxygen: #38BDF8;
+  --accent-success: #2EC4B6;
+  --accent-alert: #FF6B35;
+
+  --text-primary: #F1F5F9;
+  --text-secondary: #94A3B8;
+  --text-muted: #64748B;
+
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 22px;
+  --radius-pill: 999px;
+
+  --font-display: "Exo 2", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Montserrat", "Segoe UI", system-ui, sans-serif;
+
+  --shadow-glow: 0 0 24px rgba(0, 212, 255, 0.16);
+  --shadow-card: 0 12px 32px rgba(4, 9, 24, 0.48);
+  --transition-fast: 150ms cubic-bezier(0.22, 1, 0.36, 1);
+  --transition-med: 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  min-height: 100vh;
+  background: radial-gradient(circle at 18% 12%, rgba(0, 212, 255, 0.12), transparent 36%),
+              radial-gradient(circle at 84% 18%, rgba(255, 209, 102, 0.08), transparent 32%),
+              radial-gradient(circle at 50% 95%, rgba(46, 196, 182, 0.08), transparent 40%),
+              linear-gradient(160deg, var(--bg-deep) 0%, #0E1733 52%, var(--bg-panel) 100%);
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  font-size: 14px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+
+.starfield {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.45;
+  background-image:
+    radial-gradient(1.5px 1.5px at 20px 35px, #ffffff, transparent),
+    radial-gradient(1px 1px at 90px 140px, #38BDF8, transparent),
+    radial-gradient(1.5px 1.5px at 170px 75px, #FFD166, transparent),
+    radial-gradient(1px 1px at 260px 190px, #ffffff, transparent),
+    radial-gradient(1.2px 1.2px at 340px 55px, #00D4FF, transparent);
+  background-size: 380px 240px;
+}
+
+h1, h2, h3, h4 {
+  font-family: var(--font-display);
+  margin: 0;
+  letter-spacing: 0.01em;
+}
+
+.glass-panel {
+  background: var(--bg-glass);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: var(--shadow-card);
+}
+
+.btn {
+  appearance: none;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 0.85rem;
+  letter-spacing: 0.02em;
+  padding: 0.5rem 1rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  transition: transform var(--transition-fast), background var(--transition-fast), border-color var(--transition-fast), box-shadow var(--transition-fast);
+  color: var(--text-primary);
+  background: var(--bg-card);
+}
+
+.btn:hover {
+  transform: translateY(-1px);
+  background: var(--bg-card-hover);
+}
+
+.btn:active {
+  transform: translateY(0);
+}
+
+.btn:focus-visible, input:focus-visible, button:focus-visible {
+  outline: 2px solid var(--accent-cyan);
+  outline-offset: 2px;
+}
+
+.btn-sm {
+  font-size: 0.78rem;
+  padding: 0.38rem 0.82rem;
+}
+
+.btn-primary {
+  background: linear-gradient(135deg, #00B4D8, #00D4FF);
+  color: #061325;
+  box-shadow: 0 4px 16px rgba(0, 212, 255, 0.28);
+}
+
+.btn-primary:hover {
+  background: linear-gradient(135deg, #00D4FF, #38BDF8);
+  box-shadow: 0 6px 20px rgba(0, 212, 255, 0.42);
+}
+
+.btn-accent {
+  background: linear-gradient(135deg, #F5B700, var(--accent-exo));
+  color: #161822;
+  box-shadow: 0 4px 14px rgba(255, 209, 102, 0.22);
+}
+
+.btn-accent:hover {
+  background: linear-gradient(135deg, var(--accent-exo), #FFE08A);
+}
+
+.btn-success {
+  background: rgba(46, 196, 182, 0.2);
+  border-color: rgba(46, 196, 182, 0.55);
+  color: #7BF2E7;
+}
+
+.btn-success:hover {
+  background: rgba(46, 196, 182, 0.32);
+}
+
+.btn-ghost {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: var(--border-subtle);
+  color: var(--text-primary);
+}
+
+.btn-ghost:hover {
+  border-color: var(--border-cyan);
+}
+
+.btn-danger-ghost {
+  background: rgba(255, 107, 53, 0.08);
+  border-color: rgba(255, 107, 53, 0.35);
+  color: #FFA07A;
+}
+
+.btn-danger-ghost:hover {
+  background: rgba(255, 107, 53, 0.22);
+  border-color: var(--accent-alert);
+}
+
+.btn-danger {
+  background: var(--accent-alert);
+  color: #fff;
+}
+
+.exo-input {
+  width: 100%;
+  background: rgba(11, 19, 43, 0.85);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  font-size: 0.9rem;
+  padding: 0.6rem 0.85rem;
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.exo-input:focus {
+  outline: none;
+  border-color: var(--accent-cyan);
+  box-shadow: 0 0 0 3px rgba(0, 212, 255, 0.16);
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* Native Dialog styling */
+.exo-dialog {
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-lg);
+  background: transparent;
+  color: var(--text-primary);
+  max-width: 480px;
+  width: calc(100vw - 2rem);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+}
+
+.exo-dialog-lg {
+  max-width: 780px;
+}
+
+.exo-dialog::backdrop {
+  background: rgba(6, 11, 24, 0.72);
+  backdrop-filter: blur(6px);
+}
+
+.dialog-card {
+  background: #101A33;
+  border: 1px solid var(--border-cyan);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+.dialog-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 1.1rem 1.35rem;
+  border-bottom: 1px solid var(--border-subtle);
+  background: rgba(0, 212, 255, 0.05);
+}
+
+.dialog-subtitle {
+  margin: 0.15rem 0 0;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+.dialog-body {
+  padding: 1.25rem 1.35rem;
+  max-height: 70vh;
+  overflow-y: auto;
+}
+
+.dialog-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.6rem;
+  padding: 0.95rem 1.35rem;
+  border-top: 1px solid var(--border-subtle);
+  background: rgba(11, 19, 43, 0.55);
+}
+
+.icon-close-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid var(--border-subtle);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-size: 0.9rem;
+}
+
+.icon-close-btn:hover {
+  border-color: var(--accent-cyan);
+  color: var(--text-primary);
+}
