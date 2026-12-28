@@ -49,7 +49,8 @@ public enum UtilityActionType
 {
     RefillOxygen,
     RefillPower,
-    SetBytes
+    SetBytes,
+    AddBytes
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter))]

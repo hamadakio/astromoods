@@ -341,6 +341,12 @@ public sealed class OfflineSaveInventoryProvider : IInventoryProvider
                     _state.Vitals.ResearchBytes = newBytes;
                     msg = $"Bytes atualizados para {newBytes:N0} (lembre-se de salvar).";
                     break;
+                case UtilityActionType.AddBytes:
+                    var addedBytes = Math.Max(0, _state.Vitals.ResearchBytes + (request.NumericValue ?? 0));
+                    AstroSaveModelMapper.WriteBytesBalance(_document, addedBytes);
+                    _state.Vitals.ResearchBytes = addedBytes;
+                    msg = $"Bytes somados para {addedBytes:N0} (lembre-se de salvar).";
+                    break;
                 case UtilityActionType.RefillOxygen:
                 case UtilityActionType.RefillPower:
                     return Task.FromResult(new CommandResult(cmdId, false, "Recarga instantânea de O₂/Energia está disponível apenas no Modo Tempo Real.", "REALTIME_ONLY"));

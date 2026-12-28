@@ -269,6 +269,46 @@ local function try_spawn_into_slot(slotsCdo, slotRef, itemTypeClass, actorClass,
     return placedActor
 end
 
+local function grant_research_bytes(pawn, pc, delta)
+    local amount = math.floor(tonumber(delta) or 0)
+    if amount == 0 then return true end
+
+    local rsCdo = reader.get_research_system_cdo()
+    local world = get_world(pawn)
+
+    -- 1) Primary verified API: UResearchSystem::AuthorityGrantResearchPoints(WorldContext, Points, SuppressToast)
+    if rsCdo then
+        if pawn then
+            local ok1, res1 = pcall(function()
+                return rsCdo:AuthorityGrantResearchPoints(pawn, amount, false)
+            end)
+            if ok1 and res1 ~= false then return true end
+        end
+        if world then
+            local ok2, res2 = pcall(function()
+                return rsCdo:AuthorityGrantResearchPoints(world, amount, false)
+            end)
+            if ok2 and res2 ~= false then return true end
+        end
+    end
+
+    -- 2) Fallback: CheatManager on local PlayerController
+    if pc then
+        local okCM, rawCM = pcall(function() return pc.CheatManager end)
+        local cm = okCM and unwrap(rawCM) or nil
+        if cm then
+            local ok3 = pcall(function() cm:AstroGrantResearchPoints(amount) end)
+            if ok3 then return true end
+            local ok4 = pcall(function() cm:ServerGrantResearchPoints(amount) end)
+            if ok4 then return true end
+        end
+    end
+
+    print(string.format("[AstroInventoryBridge] ERROR grant_research_bytes failed (delta=%d, rsCdo=%s, world=%s, pc=%s)\n",
+        amount, tostring(rsCdo ~= nil), tostring(world ~= nil), tostring(pc ~= nil)))
+    return false
+end
+
 local function remove_slot_item(backpack, deformTool, slotId)
     local slotsCdo = reader.get_slots_cdo()
     if not slotsCdo then
@@ -507,14 +547,31 @@ function spawner.execute_command(cmd)
                 end
             end)
             return { commandId = cmdId, success = ok, message = ok and "Energia recarregada!" or "Falha ao recarregar energia." }
+        elseif ut == "AddBytes" and type(payload.numericValue) == "number" then
+            local pc = reader.get_local_controller()
+            local delta = math.floor(payload.numericValue)
+            local ok = grant_research_bytes(pawn, pc, delta)
+            return {
+                commandId = cmdId,
+                success = ok,
+                message = ok and string.format("%+d Bytes adicionados!", delta) or "Falha ao adicionar Bytes via ResearchSystem.",
+                errorCode = ok and nil or "BYTES_GRANT_FAILED"
+            }
         elseif ut == "SetBytes" and type(payload.numericValue) == "number" then
-            local ok = pcall(function()
-                local rs = unwrap(FindFirstOf("ResearchSystem")) or unwrap(FindFirstOf("AstroGameState"))
-                if rs then
-                    rs.CurrentResearchPointBalance = math.floor(payload.numericValue)
-                end
-            end)
-            return { commandId = cmdId, success = ok, message = ok and "Bytes atualizados!" or "ResearchSystem indisponível." }
+            local pc = reader.get_local_controller()
+            local target = math.max(0, math.floor(payload.numericValue))
+            local current = reader.get_research_bytes(pc)
+            local delta = target - current
+            if delta == 0 then
+                return { commandId = cmdId, success = true, message = string.format("Bytes já estão em %d.", target) }
+            end
+            local ok = grant_research_bytes(pawn, pc, delta)
+            return {
+                commandId = cmdId,
+                success = ok,
+                message = ok and string.format("Bytes ajustados para %d (%+d).", target, delta) or "Falha ao ajustar Bytes via ResearchSystem.",
+                errorCode = ok and nil or "BYTES_SET_FAILED"
+            }
         end
     end
 

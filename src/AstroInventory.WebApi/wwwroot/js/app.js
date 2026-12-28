@@ -251,7 +251,12 @@ async function openSaveManager() {
 function openBytesModal() {
   const dialog = document.getElementById("bytes-dialog");
   const input = document.getElementById("bytes-input");
-  input.value = String(store.state?.vitals?.researchBytes ?? 0);
+  const currentLbl = document.getElementById("bytes-current-label");
+  const current = store.state?.vitals?.researchBytes ?? 0;
+  if (currentLbl) {
+    currentLbl.textContent = `Saldo atual: ${current.toLocaleString("pt-BR")} B`;
+  }
+  input.value = "10000";
   dialog.showModal();
 }
 
@@ -311,16 +316,23 @@ function bindStaticEvents() {
   const bytesInput = document.getElementById("bytes-input");
   document.getElementById("btn-close-bytes-modal").addEventListener("click", () => bytesDialog.close());
   document.getElementById("btn-cancel-bytes-modal").addEventListener("click", () => bytesDialog.close());
-  document.querySelectorAll("[data-bytes]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      bytesInput.value = btn.getAttribute("data-bytes");
+  document.querySelectorAll("[data-add-bytes]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const delta = Number(btn.getAttribute("data-add-bytes"));
+      bytesDialog.close();
+      await runUtility("AddBytes", Number.isFinite(delta) ? delta : 0);
     });
+  });
+  document.getElementById("btn-set-bytes-total").addEventListener("click", async () => {
+    const val = Number(bytesInput.value);
+    bytesDialog.close();
+    await runUtility("SetBytes", Number.isFinite(val) ? val : 0);
   });
   document.getElementById("bytes-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     const val = Number(bytesInput.value);
     bytesDialog.close();
-    await runUtility("SetBytes", Number.isFinite(val) ? val : 0);
+    await runUtility("AddBytes", Number.isFinite(val) ? val : 0);
   });
 }
 

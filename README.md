@@ -26,6 +26,9 @@ Gerenciador híbrido de inventário para **Astroneer** construído em **.NET 8 (
 - **Spawn Planetário Alinhado à Gravidade:**
   - Itens pequenos (T1) podem ser equipados direto em um slot livre/escolhido ou spawnados próximos ao jogador.
   - Itens impressos/grandes (T2–T4) são spawnados automaticamente no chão à frente do jogador com distância e altura proporcionais ao tier (`T2: 280/110`, `T3: 440/150`, `T4: 640/200`) e resolução de `PickupActor` via CDO.
+- **Bytes de Pesquisa em Tempo Real & Offline:**
+  - Lê o saldo real via `UResearchSystem::GetCurrentResearchPointBalance` (com fallback para `AstroGameState` e `PlayerState`).
+  - Adiciona (`AddBytes`) ou define o total exato (`SetBytes`) via `UResearchSystem::AuthorityGrantResearchPoints` (com fallback para `CheatManager`), incluindo botões rápidos **`+1.000` / `+10.000` / `+50.000` / `+250.000`** e exibição do saldo atual no modal.
 - **Kits & Presets:**
   - 4 kits integrados (*Kit Exploração*, *Kit Base Inicial*, *Kit Mineração Profunda* e *Kit Mobilidade & Energia*).
   - Salve sua mochila atual como um novo kit personalizado (persistido em `%LOCALAPPDATA%\AstroInventory\presets.json`).
@@ -160,6 +163,7 @@ Todos os arquivos de troca ficam em `%LOCALAPPDATA%\AstroInventory\ipc\` (config
 - **Atualizei os scripts Lua, mas nada mudou no jogo:** feche e reabra o Astroneer pela Steam (o UE4SS carrega os scripts Lua na inicialização).
 - **A interface web não atualizou após atualização:** pressione **`Ctrl+F5`** em http://localhost:5080 para recarregar JS/CSS sem cache.
 - **Algum item específico falhou ao spawnar:** procure por `[AstroInventoryBridge]` em `Astro\Binaries\Win64\ue4ss\UE4SS.log` para ver o caminho `itemTypePath` ou `PickupActor` exato da sua build do jogo e ajuste em `src/AstroInventory.Core/Data/items-catalog.json`.
+- **Bytes de Pesquisa não atualizam no jogo:** confirme que o Astroneer foi reiniciado após atualizar o mod Lua para carregar a chamada nativa de `Default__ResearchSystem:AuthorityGrantResearchPoints`. Se falhar, verifique `grant_research_bytes failed` no `UE4SS.log`.
 
 ---
 

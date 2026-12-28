@@ -121,6 +121,14 @@ public sealed class MockInventoryProviderTests
         Assert.True(bytes.Success);
         Assert.Equal(99999, (await provider.GetStateAsync()).Vitals.ResearchBytes);
 
+        var addBytes = await provider.ExecuteUtilityAsync(new UtilityActionRequest
+        {
+            Action = UtilityActionType.AddBytes,
+            NumericValue = 1001
+        });
+        Assert.True(addBytes.Success);
+        Assert.Equal(101000, (await provider.GetStateAsync()).Vitals.ResearchBytes);
+
         Assert.True((await provider.RemoveSlotItemAsync("main_7")).Success);
         Assert.False((await provider.GetStateAsync()).Slots.Single(s => s.SlotId == "main_7").Occupied);
 

@@ -94,6 +94,52 @@ function reader.get_slots_cdo()
     return nil
 end
 
+function reader.get_research_system_cdo()
+    local ok, cdo = pcall(StaticFindObject, "/Script/Astro.Default__ResearchSystem")
+    if ok then
+        local obj = unwrap(cdo)
+        if obj then return obj end
+    end
+    return nil
+end
+
+function reader.get_research_bytes(localController)
+    local pc = unwrap(localController) or reader.get_local_controller()
+    local rsCdo = reader.get_research_system_cdo()
+
+    -- 1) Primary verified API: UResearchSystem::GetCurrentResearchPointBalance(PlayerController)
+    if rsCdo and pc then
+        local ok, bal = pcall(function()
+            return rsCdo:GetCurrentResearchPointBalance(pc)
+        end)
+        if ok and type(bal) == "number" then
+            return math.max(0, math.floor(bal + 0.5))
+        end
+    end
+
+    -- 2) Fallback: AAstroGameState.CurrentResearchPointBalance
+    local gsVal = nil
+    pcall(function()
+        local gs = unwrap(FindFirstOf("AstroGameState"))
+        if gs and type(gs.CurrentResearchPointBalance) == "number" then
+            gsVal = math.max(0, math.floor(gs.CurrentResearchPointBalance + 0.5))
+        end
+    end)
+    if gsVal ~= nil then return gsVal end
+
+    -- 3) Fallback: AAstroPlayerState.CurrentResearchPointBalance
+    local psVal = nil
+    if pc then
+        pcall(function()
+            local ps = unwrap(pc.PlayerState)
+            if ps and type(ps.CurrentResearchPointBalance) == "number" then
+                psVal = math.max(0, math.floor(ps.CurrentResearchPointBalance + 0.5))
+            end
+        end)
+    end
+    return psVal or 0
+end
+
 function reader.get_local_controller()
     local ok, controllers = pcall(FindAllOf, "AstroPlayerController")
     if ok and controllers then
@@ -604,12 +650,7 @@ function reader.capture_state(snapshotId, lastAck, isoUtcNow)
                 vitals.powerRatio = clamp01(pwr.CurrentCharge / pwr.Capacity)
             end
         end)
-        pcall(function()
-            local rs = unwrap(FindFirstOf("ResearchSystem")) or unwrap(FindFirstOf("AstroGameState"))
-            if rs and type(rs.CurrentResearchPointBalance) == "number" then
-                vitals.researchBytes = math.floor(rs.CurrentResearchPointBalance)
-            end
-        end)
+        vitals.researchBytes = reader.get_research_bytes(nil)
 
         for _, slot in ipairs(slots) do
             local _, slotRef = reader.resolve_slot_ref(backpack, deformTool, slot.slotId)

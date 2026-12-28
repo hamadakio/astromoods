@@ -230,6 +230,11 @@ public sealed class MockInventoryProvider : IInventoryProvider
                     _state.Vitals.ResearchBytes = Math.Max(0, request.NumericValue ?? _state.Vitals.ResearchBytes);
                     msg = $"Bytes ajustados para {_state.Vitals.ResearchBytes:N0}.";
                     break;
+                case UtilityActionType.AddBytes:
+                    var delta = request.NumericValue ?? 0;
+                    _state.Vitals.ResearchBytes = Math.Max(0, _state.Vitals.ResearchBytes + delta);
+                    msg = $"{delta:+#,0;-#,0;0} Bytes aplicados (total: {_state.Vitals.ResearchBytes:N0}).";
+                    break;
                 default:
                     return Task.FromResult(new CommandResult(cmdId, false, "Ação utilitária desconhecida.", "UNKNOWN_ACTION"));
             }
