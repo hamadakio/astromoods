@@ -27,7 +27,9 @@ builder.Services.AddSignalR().AddJsonProtocol(options =>
 
 // Core services
 builder.Services.AddSingleton<IItemCatalogService, ItemCatalogService>();
+builder.Services.AddSingleton<IMissionCatalogService, MissionCatalogService>();
 builder.Services.AddSingleton<IPresetRepository, JsonPresetRepository>();
+builder.Services.AddSingleton<IAssemblyRepository, JsonAssemblyRepository>();
 builder.Services.AddSingleton<MockInventoryProvider>();
 
 // Realtime Bridge (UE4SS)

@@ -1,0 +1,170 @@
+{
+  "schemaVersion": 1,
+  "source": "AstroInventory_Baseline",
+  "missions": [
+    {
+      "missionId": "Sylva_Base_01",
+      "title": "Estabelecendo Base em Sylva",
+      "description": "Configure sua primeira linha de produção no abrigo inicial imprimindo uma Impressora Média para destravar equipamentos maiores.",
+      "category": "Linha Principal",
+      "themeName": "Demo",
+      "logPriority": 1,
+      "byteReward": 500,
+      "deliveryType": "SupplyDrop",
+      "objectives": [
+        {
+          "description": "Imprima uma Impressora Média usando a Impressora Pequena",
+          "goal": 1,
+          "objectiveType": "PrintItem",
+          "planet": "Sylva",
+          "targetItems": [
+            { "itemId": "medium_printer", "displayName": "Impressora Média", "quantity": 1, "rewardKind": "Target" }
+          ]
+        }
+      ],
+      "rewardItems": [
+        { "itemId": "platform_medium_a", "displayName": "Plataforma Média A", "quantity": 1, "rewardKind": "Item" },
+        { "itemId": "small_solar", "displayName": "Painel Solar Pequeno", "quantity": 1, "rewardKind": "Item" }
+      ],
+      "researchRewards": [
+        { "itemId": "smelter", "displayName": "Fornalha de Fundição", "quantity": 1, "rewardKind": "Research" }
+      ],
+      "prerequisiteIds": [],
+      "nextMissionIds": ["Sylva_Smelter_02"]
+    },
+    {
+      "missionId": "Sylva_Smelter_02",
+      "title": "Fundição Básica",
+      "description": "Colete Laterita nas cavernas de Sylva e refine Alumínio na Fornalha de Fundição para construir propulsores e veículos.",
+      "category": "Linha Principal",
+      "themeName": "Demo",
+      "logPriority": 2,
+      "byteReward": 750,
+      "deliveryType": "SupplyDrop",
+      "objectives": [
+        {
+          "description": "Funda Alumínio na Fornalha de Fundição",
+          "goal": 2,
+          "objectiveType": "CreateItem",
+          "planet": "Sylva",
+          "targetItems": [
+            { "itemId": "aluminum", "displayName": "Alumínio", "quantity": 2, "rewardKind": "Target" }
+          ]
+        }
+      ],
+      "rewardItems": [
+        { "itemId": "medium_storage", "displayName": "Armazenamento Médio", "quantity": 1, "rewardKind": "Item" }
+      ],
+      "researchRewards": [
+        { "itemId": "small_shuttle", "displayName": "Ônibus Espacial Pequeno", "quantity": 1, "rewardKind": "Research" }
+      ],
+      "prerequisiteIds": ["Sylva_Base_01"],
+      "nextMissionIds": ["Desolo_Launch_03"]
+    },
+    {
+      "missionId": "Desolo_Launch_03",
+      "title": "Viagem para Desolo",
+      "description": "Use o Ônibus Espacial com Propulsor Sólido para pousar na lua Desolo e buscar Volframita.",
+      "category": "Exploração",
+      "themeName": "Demo",
+      "logPriority": 3,
+      "byteReward": 1200,
+      "deliveryType": "SupplyDrop",
+      "objectives": [
+        {
+          "description": "Pouse em Desolo com o Ônibus Espacial",
+          "goal": 1,
+          "objectiveType": "PlanetFall",
+          "planet": "Desolo",
+          "targetItems": [
+            { "itemId": "small_shuttle", "displayName": "Ônibus Espacial Pequeno", "quantity": 1, "rewardKind": "Target" }
+          ]
+        }
+      ],
+      "rewardItems": [
+        { "itemId": "hydrazine", "displayName": "Hidrazina", "quantity": 2, "rewardKind": "Item" }
+      ],
+      "cosmeticRewards": ["Paleta EXO Lunar"],
+      "prerequisiteIds": ["Sylva_Smelter_02"],
+      "nextMissionIds": []
+    },
+    {
+      "missionId": "Hack010",
+      "title": "Desbloqueio de Portal Inicial",
+      "description": "Forneça energia suficiente a uma Câmara de Portal na superfície para ativar o primeiro nó da rede planetária.",
+      "category": "Mistério",
+      "themeName": "Demo",
+      "logPriority": 1,
+      "byteReward": 1500,
+      "deliveryType": "SupplyDrop",
+      "reclaimableReward": false,
+      "objectives": [
+        {
+          "description": "Ative uma Câmara de Portal",
+          "goal": 1,
+          "objectiveType": "ActivateGateChamber",
+          "planet": "Sylva"
+        }
+      ],
+      "rewardItems": [
+        { "itemId": "qt_rtg", "displayName": "QT-RTG", "quantity": 1, "rewardKind": "Item" }
+      ],
+      "prerequisiteIds": [],
+      "nextMissionIds": []
+    },
+    {
+      "missionId": "Trailhead01_1.1",
+      "title": "Aterrissagem em Sylva",
+      "description": "Sua cápsula de pouso chegou em Sylva. Ative o abrigo inicial e verifique seu suprimento de oxigênio.",
+      "category": "Linha Principal",
+      "logPriority": 1,
+      "byteReward": 0,
+      "deliveryType": "SupplyDrop",
+      "objectives": [
+        {
+          "description": "Chegue em Sylva",
+          "goal": 1,
+          "objectiveType": "PlanetFall",
+          "planet": "Sylva"
+        }
+      ],
+      "prerequisiteIds": [],
+      "nextMissionIds": ["Trailhead01_1.1.1"]
+    },
+    {
+      "missionId": "Trailhead01_1.1.1",
+      "title": "Primeiros Recursos",
+      "description": "Colete Composto e Resina para fabricar amarras e expandir sua rede de oxigênio ao redor da base.",
+      "category": "Linha Principal",
+      "logPriority": 2,
+      "byteReward": 500,
+      "deliveryType": "SupplyDrop",
+      "objectives": [
+        {
+          "description": "Colete Composto e Resina",
+          "goal": 1,
+          "objectiveType": "HarvestResource",
+          "planet": "Sylva",
+          "targetItems": [
+            { "itemId": "compound", "displayName": "Composto", "quantity": 1, "rewardKind": "Target" },
+            { "itemId": "resin", "displayName": "Resina", "quantity": 1, "rewardKind": "Target" }
+          ]
+        }
+      ],
+      "prerequisiteIds": ["Trailhead01_1.1"],
+      "nextMissionIds": []
+    },
+    {
+      "missionId": "Mission_2-1",
+      "title": "Série 2 — Etapa 1",
+      "description": "Inicie a expansão tecnológica da sua base. Conecte ao jogo em Tempo Real uma vez para carregar o texto oficial completo diretamente do Astroneer.",
+      "category": "Exploração & Tecnologia",
+      "logPriority": 1,
+      "byteReward": 500,
+      "deliveryType": "SupplyDrop",
+      "objectives": [],
+      "prerequisiteIds": [],
+      "nextMissionIds": ["Mission_2-2"]
+    }
+  ]
+}

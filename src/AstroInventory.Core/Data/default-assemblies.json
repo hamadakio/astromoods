@@ -1,0 +1,100 @@
+[
+  {
+    "id": "assembly-hydrazine-platform",
+    "name": "Plataforma de Hidrazina (16×)",
+    "description": "Plataforma Grande B com 2 Armazenamentos Médios lotados de Hidrazina + Recipiente de Fluido.",
+    "icon": "hydrazine",
+    "isBuiltIn": true,
+    "root": {
+      "itemId": "platform_large_b",
+      "children": [
+        { "itemId": "medium_storage", "fillAllSubslotsWithItemId": "hydrazine" },
+        { "itemId": "medium_storage", "fillAllSubslotsWithItemId": "hydrazine" },
+        { "itemId": "medium_fluid_canister" }
+      ]
+    }
+  },
+  {
+    "id": "assembly-hydrazine-silo",
+    "name": "Silo Supremo de Hidrazina (48×)",
+    "description": "Plataforma Grande B com 2 Silos Médios (24 slots cada) preenchidos com Hidrazina.",
+    "icon": "storage",
+    "isBuiltIn": true,
+    "root": {
+      "itemId": "platform_large_b",
+      "children": [
+        { "itemId": "medium_storage_silo", "fillAllSubslotsWithItemId": "hydrazine" },
+        { "itemId": "medium_storage_silo", "fillAllSubslotsWithItemId": "hydrazine" }
+      ]
+    }
+  },
+  {
+    "id": "assembly-rtg-power",
+    "name": "Usina Infinita (4× GTR + 4× Bateria)",
+    "description": "Plataforma Extra Grande C equipada com 4 GTRs e 4 Baterias Médias/Grandes.",
+    "icon": "energy",
+    "isBuiltIn": true,
+    "root": {
+      "itemId": "platform_xl_c",
+      "children": [
+        { "itemId": "rtg_t2" },
+        { "itemId": "rtg_t2" },
+        { "itemId": "rtg_t2" },
+        { "itemId": "rtg_t2" },
+        { "itemId": "medium_battery" },
+        { "itemId": "medium_battery" },
+        { "itemId": "medium_battery" },
+        { "itemId": "medium_battery" }
+      ]
+    }
+  },
+  {
+    "id": "assembly-chem-station",
+    "name": "Estação Química Completa",
+    "description": "Plataforma Extra Grande C com Laboratório Químico, Condensador Atmosférico e 2 Armazenamentos Médios.",
+    "icon": "machine",
+    "isBuiltIn": true,
+    "root": {
+      "itemId": "platform_xl_c",
+      "children": [
+        { "itemId": "chemistry_lab" },
+        { "itemId": "atmospheric_condenser" },
+        { "itemId": "medium_storage" },
+        { "itemId": "medium_storage" }
+      ]
+    }
+  },
+  {
+    "id": "assembly-smelt-soil",
+    "name": "Estação Fundição & Solo",
+    "description": "Plataforma Extra Grande C com Fornalha de Fundição, Centrífuga de Solo, Recipiente e Armazenamento Médio.",
+    "icon": "machine",
+    "isBuiltIn": true,
+    "root": {
+      "itemId": "platform_xl_c",
+      "children": [
+        { "itemId": "smelter" },
+        { "itemId": "soil_centrifuge" },
+        { "itemId": "medium_resource_canister" },
+        { "itemId": "medium_storage" }
+      ]
+    }
+  },
+  {
+    "id": "assembly-explorer-rover",
+    "name": "Rover Grande Explorador",
+    "description": "Rover Grande pronto para ação com Assento Grande, GTR, Pavimentador, Broca 3 e Silo Médio.",
+    "icon": "vehicle",
+    "isBuiltIn": true,
+    "root": {
+      "itemId": "large_rover",
+      "children": [
+        { "itemId": "large_rover_seat" },
+        { "itemId": "rtg_t2" },
+        { "itemId": "paver" },
+        { "itemId": "drill_strength_3" },
+        { "itemId": "medium_storage_silo" }
+      ]
+    }
+  }
+]

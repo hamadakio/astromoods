@@ -25,6 +25,7 @@ public sealed class BridgeStateSnapshot
     public BridgeWorldInfo World { get; set; } = new();
     public BridgeVitalsInfo Vitals { get; set; } = new();
     public List<BridgeSlotInfo> Slots { get; set; } = new();
+    public List<MissionInfo> Missions { get; set; } = new();
     public BridgeAckEnvelope? LastAck { get; set; }
 }
 

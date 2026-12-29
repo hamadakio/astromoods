@@ -9,12 +9,15 @@ public sealed class IpcDirectoryWatcher : IDisposable
     private readonly Timer _pollTimer;
     private Timer? _stateDebounce;
     private Timer? _heartbeatDebounce;
+    private Timer? _missionsCatalogDebounce;
     private DateTime _lastStateWriteUtc = DateTime.MinValue;
     private DateTime _lastHeartbeatWriteUtc = DateTime.MinValue;
+    private DateTime _lastMissionsCatalogWriteUtc = DateTime.MinValue;
     private bool _disposed;
 
     public event EventHandler? StateFileChanged;
     public event EventHandler? HeartbeatFileChanged;
+    public event EventHandler? MissionsCatalogFileChanged;
 
     public IpcDirectoryWatcher(BridgeOptions options)
     {
@@ -53,6 +56,10 @@ public sealed class IpcDirectoryWatcher : IDisposable
         {
             ScheduleHeartbeatNotification();
         }
+        else if (string.Equals(fileName, "missions-catalog.json", StringComparison.OrdinalIgnoreCase))
+        {
+            ScheduleMissionsCatalogNotification();
+        }
     }
 
     private void ScheduleStateNotification()
@@ -81,6 +88,19 @@ public sealed class IpcDirectoryWatcher : IDisposable
         }
     }
 
+    private void ScheduleMissionsCatalogNotification()
+    {
+        var delay = Math.Max(10, _options.WatcherDebounceMs);
+        if (_missionsCatalogDebounce is null)
+        {
+            _missionsCatalogDebounce = new Timer(_ => RaiseMissionsCatalogChanged(), null, delay, Timeout.Infinite);
+        }
+        else
+        {
+            try { _missionsCatalogDebounce.Change(delay, Timeout.Infinite); } catch (ObjectDisposedException) { }
+        }
+    }
+
     private void RaiseStateChanged()
     {
         if (_disposed) return;
@@ -95,6 +115,13 @@ public sealed class IpcDirectoryWatcher : IDisposable
         HeartbeatFileChanged?.Invoke(this, EventArgs.Empty);
     }
 
+    private void RaiseMissionsCatalogChanged()
+    {
+        if (_disposed) return;
+        UpdateTimestamp(_options.MissionsCatalogFilePath, ref _lastMissionsCatalogWriteUtc);
+        MissionsCatalogFileChanged?.Invoke(this, EventArgs.Empty);
+    }
+
     private void CheckFallbackPoll()
     {
         if (_disposed) return;
@@ -107,6 +134,11 @@ public sealed class IpcDirectoryWatcher : IDisposable
         if (HasFileChanged(_options.HeartbeatFilePath, ref _lastHeartbeatWriteUtc))
         {
             HeartbeatFileChanged?.Invoke(this, EventArgs.Empty);
+        }
+
+        if (HasFileChanged(_options.MissionsCatalogFilePath, ref _lastMissionsCatalogWriteUtc))
+        {
+            MissionsCatalogFileChanged?.Invoke(this, EventArgs.Empty);
         }
     }
 
@@ -158,5 +190,6 @@ public sealed class IpcDirectoryWatcher : IDisposable
         _pollTimer.Dispose();
         _stateDebounce?.Dispose();
         _heartbeatDebounce?.Dispose();
+        _missionsCatalogDebounce?.Dispose();
     }
 }

@@ -276,5 +276,156 @@ public static class ApiEndpoints
                 return Results.BadRequest(new { message = $"Erro ao restaurar backup: {ex.Message}" });
             }
         });
+
+        // --- Missions (Realtime + Offline v53 + Demo) ---
+        api.MapGet("/missions", async (InventorySessionService session, CancellationToken ct) =>
+        {
+            if (session.ActiveProvider is AstroInventory.Core.Abstractions.IMissionProvider mp)
+                return Results.Ok(await mp.GetMissionsAsync(ct));
+
+            return Results.Ok(new MissionsSnapshot
+            {
+                Mode = session.ActiveMode,
+                DiagnosticNote = "Provedor atual não suporta missões."
+            });
+        });
+
+        api.MapPost("/missions/{missionId}/complete", async (string missionId, InventorySessionService session, CancellationToken ct) =>
+        {
+            if (session.ActiveProvider is not AstroInventory.Core.Abstractions.IMissionProvider mp)
+                return Results.BadRequest(new { message = "Modo atual não suporta missões." });
+
+            var result = await mp.CompleteMissionAsync(missionId, ct);
+            session.NotifyCommandExecuted(result);
+            var missions = await mp.GetMissionsAsync(ct);
+            var state = await session.ActiveProvider.GetStateAsync(ct);
+            return Results.Ok(new { result, missions, state });
+        });
+
+        api.MapPost("/missions/{missionId}/activate", async (string missionId, InventorySessionService session, CancellationToken ct) =>
+        {
+            if (session.ActiveProvider is not AstroInventory.Core.Abstractions.IMissionProvider mp)
+                return Results.BadRequest(new { message = "Modo atual não suporta missões." });
+
+            var result = await mp.ActivateMissionAsync(missionId, ct);
+            session.NotifyCommandExecuted(result);
+            var missions = await mp.GetMissionsAsync(ct);
+            var state = await session.ActiveProvider.GetStateAsync(ct);
+            return Results.Ok(new { result, missions, state });
+        });
+
+        api.MapPost("/missions/{missionId}/claim", async (string missionId, InventorySessionService session, CancellationToken ct) =>
+        {
+            if (session.ActiveProvider is not AstroInventory.Core.Abstractions.IMissionProvider mp)
+                return Results.BadRequest(new { message = "Modo atual não suporta missões." });
+
+            var result = await mp.ClaimMissionRewardAsync(missionId, ct);
+            session.NotifyCommandExecuted(result);
+            var missions = await mp.GetMissionsAsync(ct);
+            var state = await session.ActiveProvider.GetStateAsync(ct);
+            return Results.Ok(new { result, missions, state });
+        });
+
+        api.MapPost("/missions/complete-all", async (InventorySessionService session, CancellationToken ct) =>
+        {
+            if (session.ActiveProvider is not AstroInventory.Core.Abstractions.IMissionProvider mp)
+                return Results.BadRequest(new { message = "Modo atual não suporta missões." });
+
+            var result = await mp.CompleteAllMissionsAsync(ct);
+            session.NotifyCommandExecuted(result);
+            var missions = await mp.GetMissionsAsync(ct);
+            var state = await session.ActiveProvider.GetStateAsync(ct);
+            return Results.Ok(new { result, missions, state });
+        });
+
+        // --- Assemblies (Recursive multi-layer structures) ---
+        api.MapGet("/assemblies", async (AstroInventory.Core.Abstractions.IAssemblyRepository repo, CancellationToken ct) =>
+            Results.Ok(await repo.GetAllAsync(ct)));
+
+        api.MapPost("/assemblies", async (AssemblyBlueprint blueprint, AstroInventory.Core.Abstractions.IAssemblyRepository repo, CancellationToken ct) =>
+        {
+            try
+            {
+                var saved = await repo.SaveAsync(blueprint, ct);
+                return Results.Ok(saved);
+            }
+            catch (Exception ex)
+            {
+                return Results.BadRequest(new { message = ex.Message });
+            }
+        });
+
+        api.MapDelete("/assemblies/{id}", async (string id, AstroInventory.Core.Abstractions.IAssemblyRepository repo, CancellationToken ct) =>
+        {
+            var deleted = await repo.DeleteAsync(id, ct);
+            return deleted
+                ? Results.Ok(new { deleted = true })
+                : Results.BadRequest(new { deleted = false, message = "Não é possível remover montagens padrão." });
+        });
+
+        api.MapPost("/assemblies/{id}/spawn", async (
+            string id,
+            AstroInventory.Core.Abstractions.IAssemblyRepository repo,
+            InventorySessionService session,
+            CancellationToken ct) =>
+        {
+            var asm = await repo.GetByIdAsync(id, ct);
+            if (asm is null)
+                return Results.NotFound(new { message = $"Montagem '{id}' não encontrada." });
+
+            if (session.ActiveMode == OperationMode.Realtime)
+            {
+                var res = await session.RealtimeProvider.SpawnAssemblyAsync(asm, ct);
+                session.NotifyCommandExecuted(res);
+                return Results.Ok(new { result = res });
+            }
+
+            if (session.ActiveMode == OperationMode.Demo)
+            {
+                var childCount = asm.Root.Children?.Count ?? 0;
+                var res = new CommandResult(Guid.NewGuid().ToString(), true, $"[Demo] Montagem '{asm.Name}' simulada ({childCount} módulo(s) acoplado(s)).");
+                session.NotifyCommandExecuted(res);
+                return Results.Ok(new { result = res });
+            }
+
+            return Results.Ok(new
+            {
+                result = new CommandResult(
+                    Guid.NewGuid().ToString(),
+                    false,
+                    "Instanciar objetos montados requer o Modo Tempo Real (UE4SS).",
+                    "REALTIME_ONLY")
+            });
+        });
+
+        api.MapPost("/assemblies/spawn-custom", async (
+            AssemblyBlueprint blueprint,
+            InventorySessionService session,
+            CancellationToken ct) =>
+        {
+            if (session.ActiveMode == OperationMode.Realtime)
+            {
+                var res = await session.RealtimeProvider.SpawnAssemblyAsync(blueprint, ct);
+                session.NotifyCommandExecuted(res);
+                return Results.Ok(new { result = res });
+            }
+
+            if (session.ActiveMode == OperationMode.Demo)
+            {
+                var childCount = blueprint.Root.Children?.Count ?? 0;
+                var res = new CommandResult(Guid.NewGuid().ToString(), true, $"[Demo] Montagem personalizada '{blueprint.Name}' simulada ({childCount} módulo(s)).");
+                session.NotifyCommandExecuted(res);
+                return Results.Ok(new { result = res });
+            }
+
+            return Results.Ok(new
+            {
+                result = new CommandResult(
+                    Guid.NewGuid().ToString(),
+                    false,
+                    "Instanciar objetos montados requer o Modo Tempo Real (UE4SS).",
+                    "REALTIME_ONLY")
+            });
+        });
     }
 }

@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Security.Cryptography;
+using Org.BouncyCastle.Utilities.Zlib;
 
 namespace AstroInventory.SaveEditor.Binary;
 
@@ -16,6 +17,14 @@ public sealed class AstroSaveContainerData
 public static class AstroSaveContainer
 {
     public const int HeaderSize = 16;
+
+    /// <summary>
+    /// Astroneer/UE4 strictly requires zlib with a 4 KiB sliding window (windowBits = 12).
+    /// This yields CMF = 0x48 (CINFO=4, CM=8) and FLG = 0x89 at default compression level.
+    /// Standard .NET ZLibStream uses windowBits = 15 (0x78 0x9C), which Astroneer rejects.
+    /// </summary>
+    public const int AstroneerZlibWindowBits = 12;
+    public const byte AstroneerZlibCmf = 0x48;
 
     /// <summary>
     /// Fixed 12-byte magic prefix used by Astroneer `.savegame` container files.
@@ -74,20 +83,161 @@ public static class AstroSaveContainer
             throw new ArgumentException("HeaderPrefix12 must be exactly 12 bytes.", nameof(headerPrefix12));
         }
 
-        using var output = new MemoryStream();
-        output.Write(headerPrefix12);
+        var compressed = CompressZlibWindow12(decompressedPayload);
 
-        Span<byte> sizeBytes = stackalloc byte[4];
-        BinaryPrimitives.WriteUInt32LittleEndian(sizeBytes, (uint)decompressedPayload.Length);
-        output.Write(sizeBytes);
+        var output = new byte[HeaderSize + compressed.Length];
+        headerPrefix12.CopyTo(output.AsSpan(0, 12));
+        BinaryPrimitives.WriteUInt32LittleEndian(output.AsSpan(12, 4), (uint)decompressedPayload.Length);
+        compressed.CopyTo(output.AsSpan(HeaderSize));
+        return output;
+    }
 
-        // Leave output open and dispose ZLibStream before reading output.ToArray() so Adler-32 trailer is flushed!
-        using (var zlib = new ZLibStream(output, CompressionLevel.Optimal, leaveOpen: true))
+    private static byte[] CompressZlibWindow12(ReadOnlySpan<byte> input)
+    {
+        var inputBytes = input.ToArray();
+        var z = new ZStream();
+        try
         {
-            zlib.Write(decompressedPayload);
+            var initErr = z.deflateInit(JZlib.Z_DEFAULT_COMPRESSION, AstroneerZlibWindowBits);
+            if (initErr != JZlib.Z_OK)
+            {
+                throw new InvalidDataException($"Falha ao inicializar compressor zlib windowBits={AstroneerZlibWindowBits}: código {initErr} ({z.msg}).");
+            }
+
+            z.next_in = inputBytes;
+            z.next_in_index = 0;
+            z.avail_in = inputBytes.Length;
+
+            using var output = new MemoryStream(Math.Max(64, inputBytes.Length / 2));
+            var outBuf = new byte[65536];
+
+            while (z.avail_in > 0)
+            {
+                z.next_out = outBuf;
+                z.next_out_index = 0;
+                z.avail_out = outBuf.Length;
+
+                var err = z.deflate(JZlib.Z_NO_FLUSH);
+                if (err != JZlib.Z_OK)
+                {
+                    throw new InvalidDataException($"Erro durante compressão zlib windowBits={AstroneerZlibWindowBits}: código {err} ({z.msg}).");
+                }
+
+                var produced = outBuf.Length - z.avail_out;
+                if (produced > 0)
+                {
+                    output.Write(outBuf, 0, produced);
+                }
+            }
+
+            while (true)
+            {
+                z.next_out = outBuf;
+                z.next_out_index = 0;
+                z.avail_out = outBuf.Length;
+
+                var err = z.deflate(JZlib.Z_FINISH);
+                var produced = outBuf.Length - z.avail_out;
+                if (produced > 0)
+                {
+                    output.Write(outBuf, 0, produced);
+                }
+
+                if (err == JZlib.Z_STREAM_END)
+                {
+                    break;
+                }
+
+                if (err != JZlib.Z_OK)
+                {
+                    throw new InvalidDataException($"Erro ao finalizar compressão zlib windowBits={AstroneerZlibWindowBits}: código {err} ({z.msg}).");
+                }
+            }
+
+            var result = output.ToArray();
+            if (result.Length < 2 || result[0] != AstroneerZlibCmf || ((result[0] << 8) + result[1]) % 31 != 0)
+            {
+                throw new InvalidDataException(
+                    $"Cabeçalho zlib inválido gerado para o Astroneer: {(result.Length >= 2 ? $"{result[0]:X2}-{result[1]:X2}" : "vazio")}. Esperado CMF=0x{AstroneerZlibCmf:X2}.");
+            }
+
+            return result;
+        }
+        finally
+        {
+            z.deflateEnd();
+            z.free();
+        }
+    }
+
+    public static byte[] DecompressStrictWindow12(ReadOnlySpan<byte> zlibPayload)
+    {
+        if (zlibPayload.Length < 6)
+        {
+            throw new InvalidDataException($"Fluxo zlib muito pequeno ({zlibPayload.Length} bytes).");
         }
 
-        return output.ToArray();
+        var cmf = zlibPayload[0];
+        var flg = zlibPayload[1];
+        if (cmf != AstroneerZlibCmf || ((cmf << 8) + flg) % 31 != 0)
+        {
+            throw new InvalidDataException(
+                $"Cabeçalho zlib incompatível com o Astroneer (janela 4 KiB exigida): {cmf:X2}-{flg:X2}. Esperado CMF=0x{AstroneerZlibCmf:X2} (ex.: 48-89).");
+        }
+
+        var inputBytes = zlibPayload.ToArray();
+        var z = new ZStream();
+        try
+        {
+            var initErr = z.inflateInit(AstroneerZlibWindowBits);
+            if (initErr != JZlib.Z_OK)
+            {
+                throw new InvalidDataException($"Falha ao inicializar descompressor zlib windowBits={AstroneerZlibWindowBits}: código {initErr} ({z.msg}).");
+            }
+
+            z.next_in = inputBytes;
+            z.next_in_index = 0;
+            z.avail_in = inputBytes.Length;
+
+            using var output = new MemoryStream(Math.Max(64, inputBytes.Length * 2));
+            var outBuf = new byte[65536];
+
+            while (true)
+            {
+                z.next_out = outBuf;
+                z.next_out_index = 0;
+                z.avail_out = outBuf.Length;
+
+                var err = z.inflate(JZlib.Z_NO_FLUSH);
+                var produced = outBuf.Length - z.avail_out;
+                if (produced > 0)
+                {
+                    output.Write(outBuf, 0, produced);
+                }
+
+                if (err == JZlib.Z_STREAM_END)
+                {
+                    break;
+                }
+
+                if (err != JZlib.Z_OK)
+                {
+                    throw new InvalidDataException($"Fluxo zlib rejeitado em modo estrito 4 KiB (windowBits={AstroneerZlibWindowBits}): código {err} ({z.msg}).");
+                }
+
+                if (produced == 0 && z.avail_in == 0)
+                {
+                    throw new InvalidDataException("Fluxo zlib truncado antes do marcador Z_STREAM_END.");
+                }
+            }
+
+            return output.ToArray();
+        }
+        finally
+        {
+            z.inflateEnd();
+            z.free();
+        }
     }
 
     public static void WriteAtomicValidated(string targetPath, ReadOnlySpan<byte> decompressedPayload, ReadOnlySpan<byte> headerPrefix12)
@@ -101,9 +251,20 @@ public static class AstroSaveContainer
 
         var encoded = WriteBytes(decompressedPayload, headerPrefix12);
 
-        // Round-trip integrity verification BEFORE touching original file
-        var check = Read(encoded);
-        if (!check.DecompressedPayload.AsSpan().SequenceEqual(decompressedPayload))
+        // Strict Astroneer 4 KiB window validation + byte-exact round-trip BEFORE touching original file
+        if (encoded.Length < HeaderSize + 6 || encoded[HeaderSize] != AstroneerZlibCmf)
+        {
+            throw new InvalidDataException("Falha na validação do cabeçalho zlib 4 KiB (0x48) antes de gravar o save.");
+        }
+
+        var headerUncompressedSize = BinaryPrimitives.ReadUInt32LittleEndian(encoded.AsSpan(12, 4));
+        if (headerUncompressedSize != (uint)decompressedPayload.Length)
+        {
+            throw new InvalidDataException("Falha na validação do tamanho descompactado no cabeçalho antes de gravar o save.");
+        }
+
+        var strictCheck = DecompressStrictWindow12(encoded.AsSpan(HeaderSize));
+        if (!strictCheck.AsSpan().SequenceEqual(decompressedPayload))
         {
             throw new InvalidDataException("Falha na validação pós-gravação: payload recompactado não corresponde aos dados em memória.");
         }

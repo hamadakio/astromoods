@@ -16,4 +16,5 @@ public sealed class BridgeOptions
     public string CommandsFilePath => Path.Combine(IpcDirectory, "commands.json");
     public string StateFilePath => Path.Combine(IpcDirectory, "state.json");
     public string HeartbeatFilePath => Path.Combine(IpcDirectory, "heartbeat.json");
+    public string MissionsCatalogFilePath => Path.Combine(IpcDirectory, "missions-catalog.json");
 }

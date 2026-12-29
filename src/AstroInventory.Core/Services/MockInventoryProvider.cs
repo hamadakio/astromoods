@@ -3,19 +3,23 @@ using AstroInventory.Core.Models;
 
 namespace AstroInventory.Core.Services;
 
-public sealed class MockInventoryProvider : IInventoryProvider
+public sealed class MockInventoryProvider : IInventoryProvider, IMissionProvider
 {
     private readonly object _lock = new();
     private readonly IItemCatalogService _catalog;
+    private readonly IMissionCatalogService _missionCatalog;
     private BackpackState _state;
+    private readonly List<MissionInfo> _missions;
 
     public OperationMode Mode => OperationMode.Demo;
     public event EventHandler<BackpackState>? StateChanged;
 
-    public MockInventoryProvider(IItemCatalogService catalog)
+    public MockInventoryProvider(IItemCatalogService catalog, IMissionCatalogService? missionCatalog = null)
     {
         _catalog = catalog;
+        _missionCatalog = missionCatalog ?? new MissionCatalogService(catalog);
         _state = BuildInitialState();
+        _missions = BuildInitialMissions();
     }
 
     public Task<BackpackState> GetStateAsync(CancellationToken ct = default)
@@ -325,4 +329,275 @@ public sealed class MockInventoryProvider : IInventoryProvider
         slot.IsStackableOrPartial = false;
         slot.CanisterFillRatio = null;
     }
+
+    public Task<MissionsSnapshot> GetMissionsAsync(CancellationToken ct = default)
+    {
+        MissionsSnapshot raw;
+        lock (_lock)
+        {
+            var copy = _missions.Select(CloneMission).ToList();
+            raw = new MissionsSnapshot
+            {
+                Mode = OperationMode.Demo,
+                Missions = copy,
+                ActiveCount = copy.Count(m => m.Status == MissionStatus.Active),
+                CompletedCount = copy.Count(m => m.Status == MissionStatus.Completed),
+                AvailableCount = copy.Count(m => m.Status == MissionStatus.Available),
+                TotalCount = copy.Count,
+                DiagnosticNote = "Modo Demo — missões simuladas com exemplos de objetivos, recompensas e cadeia."
+            };
+        }
+
+        return Task.FromResult(_missionCatalog.EnrichSnapshot(raw, includeCatalogAvailable: false));
+    }
+
+    public Task<CommandResult> CompleteMissionAsync(string missionId, CancellationToken ct = default)
+    {
+        var cmdId = Guid.NewGuid().ToString();
+        lock (_lock)
+        {
+            var mission = _missions.FirstOrDefault(m => string.Equals(m.MissionId, missionId, StringComparison.OrdinalIgnoreCase));
+            if (mission is null)
+                return Task.FromResult(new CommandResult(cmdId, false, $"Missão '{missionId}' não encontrada.", "MISSION_NOT_FOUND"));
+
+            mission.Status = MissionStatus.Completed;
+            mission.HasPendingReward = mission.ByteReward > 0;
+            foreach (var obj in mission.Objectives)
+            {
+                obj.Progress = obj.Goal;
+                obj.IsComplete = true;
+            }
+            return Task.FromResult(new CommandResult(cmdId, true, $"[Demo] Missão '{mission.Title}' concluída!"));
+        }
+    }
+
+    public Task<CommandResult> ActivateMissionAsync(string missionId, CancellationToken ct = default)
+    {
+        var cmdId = Guid.NewGuid().ToString();
+        lock (_lock)
+        {
+            var mission = _missions.FirstOrDefault(m => string.Equals(m.MissionId, missionId, StringComparison.OrdinalIgnoreCase));
+            if (mission is null)
+                return Task.FromResult(new CommandResult(cmdId, false, $"Missão '{missionId}' não encontrada.", "MISSION_NOT_FOUND"));
+
+            mission.Status = MissionStatus.Active;
+            return Task.FromResult(new CommandResult(cmdId, true, $"[Demo] Missão '{mission.Title}' ativada!"));
+        }
+    }
+
+    public Task<CommandResult> ClaimMissionRewardAsync(string missionId, CancellationToken ct = default)
+    {
+        var cmdId = Guid.NewGuid().ToString();
+        lock (_lock)
+        {
+            var mission = _missions.FirstOrDefault(m => string.Equals(m.MissionId, missionId, StringComparison.OrdinalIgnoreCase));
+            if (mission is null)
+                return Task.FromResult(new CommandResult(cmdId, false, $"Missão '{missionId}' não encontrada.", "MISSION_NOT_FOUND"));
+
+            mission.HasPendingReward = false;
+            if (mission.ByteReward > 0)
+            {
+                _state.Vitals.ResearchBytes += mission.ByteReward;
+                _state.SnapshotId++;
+                _state.CapturedAtUtc = DateTimeOffset.UtcNow;
+                StateChanged?.Invoke(this, _state.Clone());
+            }
+            return Task.FromResult(new CommandResult(cmdId, true, $"[Demo] Recompensa de '{mission.Title}' resgatada!"));
+        }
+    }
+
+    public Task<CommandResult> CompleteAllMissionsAsync(CancellationToken ct = default)
+    {
+        var cmdId = Guid.NewGuid().ToString();
+        lock (_lock)
+        {
+            var count = 0;
+            foreach (var m in _missions.Where(m => m.Status != MissionStatus.Completed))
+            {
+                m.Status = MissionStatus.Completed;
+                foreach (var obj in m.Objectives)
+                {
+                    obj.Progress = obj.Goal;
+                    obj.IsComplete = true;
+                }
+                count++;
+            }
+            return Task.FromResult(new CommandResult(cmdId, true, $"[Demo] {count} missão(ões) marcada(s) como concluída(s)!"));
+        }
+    }
+
+    private static List<MissionInfo> BuildInitialMissions() =>
+    [
+        new MissionInfo
+        {
+            MissionId = "Sylva_Base_01",
+            Title = "Estabelecendo Base em Sylva",
+            Description = "Configure sua primeira linha de produção no abrigo inicial imprimindo uma Impressora Média.",
+            Category = "Linha Principal",
+            ThemeName = "Demo",
+            Status = MissionStatus.Active,
+            ByteReward = 500,
+            DeliveryType = "Entrega via Plataforma",
+            Objectives =
+            [
+                new MissionObjectiveInfo
+                {
+                    Description = "Imprima uma Impressora Média",
+                    ObjectiveType = "Imprimir",
+                    Planet = "Sylva",
+                    Progress = 0,
+                    Goal = 1,
+                    TargetItems = [new MissionItemRef { ItemId = "medium_printer", DisplayName = "Impressora Média", Quantity = 1, RewardKind = "Target" }]
+                }
+            ],
+            RewardItems =
+            [
+                new MissionItemRef { ItemId = "platform_medium_a", DisplayName = "Plataforma Média A", Quantity = 1, RewardKind = "Item" },
+                new MissionItemRef { ItemId = "small_solar", DisplayName = "Painel Solar Pequeno", Quantity = 1, RewardKind = "Item" }
+            ],
+            ResearchRewards =
+            [
+                new MissionItemRef { ItemId = "smelter", DisplayName = "Fornalha de Fundição", Quantity = 1, RewardKind = "Research" }
+            ],
+            NextMissions = [new MissionLinkRef { MissionId = "Sylva_Smelter_02", Title = "Fundição Básica", ChainOrder = 2 }]
+        },
+        new MissionInfo
+        {
+            MissionId = "Sylva_Smelter_02",
+            Title = "Fundição Básica",
+            Description = "Colete Laterita nas cavernas de Sylva e refine Alumínio na Fornalha de Fundição.",
+            Category = "Linha Principal",
+            ThemeName = "Demo",
+            Status = MissionStatus.Active,
+            ByteReward = 750,
+            DeliveryType = "Entrega via Plataforma",
+            Objectives =
+            [
+                new MissionObjectiveInfo
+                {
+                    Description = "Fundir Alumínio na Fornalha",
+                    ObjectiveType = "Criar",
+                    Planet = "Sylva",
+                    Progress = 1,
+                    Goal = 2,
+                    TargetItems = [new MissionItemRef { ItemId = "aluminum", DisplayName = "Alumínio", Quantity = 2, RewardKind = "Target" }]
+                }
+            ],
+            RewardItems =
+            [
+                new MissionItemRef { ItemId = "medium_storage", DisplayName = "Armazenamento Médio", Quantity = 1, RewardKind = "Item" }
+            ],
+            ResearchRewards =
+            [
+                new MissionItemRef { ItemId = "small_shuttle", DisplayName = "Ônibus Espacial Pequeno", Quantity = 1, RewardKind = "Research" }
+            ],
+            Prerequisites = [new MissionLinkRef { MissionId = "Sylva_Base_01", Title = "Estabelecendo Base em Sylva", ChainOrder = 1 }],
+            NextMissions = [new MissionLinkRef { MissionId = "Desolo_Launch_03", Title = "Viagem para Desolo", ChainOrder = 1 }]
+        },
+        new MissionInfo
+        {
+            MissionId = "Desolo_Launch_03",
+            Title = "Viagem para Desolo",
+            Description = "Use o Ônibus Espacial para pousar na lua Desolo e buscar Volframita.",
+            Category = "Exploração",
+            ThemeName = "Demo",
+            Status = MissionStatus.Available,
+            ByteReward = 1200,
+            DeliveryType = "Entrega via Plataforma",
+            Objectives =
+            [
+                new MissionObjectiveInfo
+                {
+                    Description = "Aterrissar em Desolo",
+                    ObjectiveType = "Pousar",
+                    Planet = "Desolo",
+                    Progress = 0,
+                    Goal = 1,
+                    TargetItems = [new MissionItemRef { ItemId = "small_shuttle", DisplayName = "Ônibus Espacial Pequeno", Quantity = 1, RewardKind = "Target" }]
+                }
+            ],
+            RewardItems =
+            [
+                new MissionItemRef { ItemId = "hydrazine", DisplayName = "Hidrazina", Quantity = 2, RewardKind = "Item" }
+            ],
+            CosmeticRewards = ["Paleta EXO Lunar"],
+            Prerequisites = [new MissionLinkRef { MissionId = "Sylva_Smelter_02", Title = "Fundição Básica", ChainOrder = 2 }]
+        },
+        new MissionInfo
+        {
+            MissionId = "Hack010",
+            Title = "Desbloqueio de Portal Inicial",
+            Description = "Forneça energia a uma Câmara de Portal na superfície para ativar o primeiro nó planetário.",
+            Category = "Mistério",
+            ThemeName = "Demo",
+            Status = MissionStatus.Completed,
+            HasPendingReward = true,
+            ByteReward = 1500,
+            DeliveryType = "Entrega via Plataforma",
+            Objectives =
+            [
+                new MissionObjectiveInfo
+                {
+                    Description = "Ativar Câmara de Portal",
+                    ObjectiveType = "Ativar Portal",
+                    Planet = "Sylva",
+                    Progress = 1,
+                    Goal = 1,
+                    IsComplete = true
+                }
+            ],
+            RewardItems =
+            [
+                new MissionItemRef { ItemId = "qt_rtg", DisplayName = "QT-RTG", Quantity = 1, RewardKind = "Item" }
+            ]
+        }
+    ];
+
+    private static MissionInfo CloneMission(MissionInfo m) => new()
+    {
+        MissionId = m.MissionId,
+        Title = m.Title,
+        Status = m.Status,
+        Description = m.Description,
+        Category = m.Category,
+        ChainId = m.ChainId,
+        ChainName = m.ChainName,
+        ChainOrder = m.ChainOrder,
+        ChainTotal = m.ChainTotal,
+        IsEventMission = m.IsEventMission,
+        EventName = m.EventName,
+        ThemeName = m.ThemeName,
+        DeliveryType = m.DeliveryType,
+        ReclaimableReward = m.ReclaimableReward,
+        HasPendingReward = m.HasPendingReward,
+        ByteReward = m.ByteReward,
+        KeyItem = m.KeyItem is null ? null : CloneItemRef(m.KeyItem),
+        Objectives = m.Objectives.Select(o => new MissionObjectiveInfo
+        {
+            Description = o.Description,
+            Progress = o.Progress,
+            Goal = o.Goal,
+            IsComplete = o.IsComplete,
+            ObjectiveType = o.ObjectiveType,
+            TargetItems = o.TargetItems.Select(CloneItemRef).ToList(),
+            Planet = o.Planet,
+            IsOptional = o.IsOptional,
+            IsHidden = o.IsHidden
+        }).ToList(),
+        RewardItems = m.RewardItems.Select(CloneItemRef).ToList(),
+        ResearchRewards = m.ResearchRewards.Select(CloneItemRef).ToList(),
+        CosmeticRewards = new List<string>(m.CosmeticRewards),
+        Prerequisites = m.Prerequisites.Select(l => new MissionLinkRef { MissionId = l.MissionId, Title = l.Title, ChainOrder = l.ChainOrder }).ToList(),
+        NextMissions = m.NextMissions.Select(l => new MissionLinkRef { MissionId = l.MissionId, Title = l.Title, ChainOrder = l.ChainOrder }).ToList(),
+        PrerequisitesMet = m.PrerequisitesMet
+    };
+
+    private static MissionItemRef CloneItemRef(MissionItemRef r) => new()
+    {
+        ItemId = r.ItemId,
+        AssetPath = r.AssetPath,
+        DisplayName = r.DisplayName,
+        Quantity = r.Quantity,
+        RewardKind = r.RewardKind
+    };
 }

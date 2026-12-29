@@ -3,6 +3,8 @@ import { connectLiveUpdates } from "./hub-client.js";
 import { renderHudBar } from "./components/hud-bar.js";
 import { renderBackpackView } from "./components/backpack-view.js";
 import { initCatalogPanel } from "./components/catalog-panel.js";
+import { initMissionsPanel } from "./components/missions-panel.js";
+import { initAssembliesPanel } from "./components/assemblies-panel.js";
 import { renderPresetsPanel } from "./components/presets-panel.js";
 import { openSlotInspector } from "./components/slot-inspector-modal.js";
 import { renderSaveManagerModal } from "./components/save-manager-modal.js";
@@ -16,6 +18,8 @@ const store = {
   catalogItems: [],
   catalogById: new Map(),
   presets: [],
+  missions: null,
+  assemblies: [],
   selectedSlotId: null,
   lastAnimatedSlotId: null
 };
@@ -24,9 +28,15 @@ const hudEl = document.getElementById("hud-bar");
 const bannerEl = document.getElementById("context-banner");
 const backpackEl = document.getElementById("backpack-view");
 const catalogEl = document.getElementById("catalog-panel");
+const missionsEl = document.getElementById("missions-panel");
+const assembliesEl = document.getElementById("assemblies-panel");
 const presetsEl = document.getElementById("presets-grid");
 const toastContainer = document.getElementById("toast-container");
 const spawnNearCheck = document.getElementById("chk-spawn-near");
+
+let missionsView = null;
+let assembliesView = null;
+let lastMissionsRefreshMs = 0;
 
 function showToast(message, type = "info") {
   const el = document.createElement("div");
@@ -104,6 +114,16 @@ function applySession(session) {
   store.loadedSavePath = session.loadedSavePath;
   store.hasUnsavedChanges = session.hasUnsavedChanges;
   renderAll();
+  refreshMissions().catch(() => {});
+}
+
+async function refreshMissions() {
+  try {
+    store.missions = await api.getMissions();
+    missionsView?.refresh();
+  } catch {
+    // ignore transient error
+  }
 }
 
 async function switchMode(mode) {
@@ -284,6 +304,37 @@ function bindStaticEvents() {
     }
   });
 
+  // Right column 3-tab switcher (Catálogo / Missões / Montagens)
+  document.querySelectorAll("[data-right-tab]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const target = btn.getAttribute("data-right-tab");
+      document.querySelectorAll("[data-right-tab]").forEach((b) => {
+        const active = b.getAttribute("data-right-tab") === target;
+        b.classList.toggle("active", active);
+        b.setAttribute("aria-selected", String(active));
+      });
+      document.getElementById("right-pane-catalog").classList.toggle("hidden", target !== "catalog");
+      document.getElementById("right-pane-missions").classList.toggle("hidden", target !== "missions");
+      document.getElementById("right-pane-assemblies").classList.toggle("hidden", target !== "assemblies");
+      if (target === "missions") refreshMissions();
+      if (target === "assemblies") assembliesView?.refresh();
+    });
+  });
+
+  document.getElementById("btn-complete-all-missions").addEventListener("click", async () => {
+    try {
+      const res = await api.completeAllMissions();
+      store.missions = res.missions;
+      store.state = res.state;
+      store.hasUnsavedChanges = Boolean(res.state?.hasUnsavedChanges);
+      missionsView?.refresh();
+      renderAll();
+      showToast(res.result?.message || "Missões concluídas!", res.result?.success ? "success" : "error");
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  });
+
   // Save manager dialog close
   document.getElementById("btn-close-save-modal").addEventListener("click", () => {
     document.getElementById("save-manager-dialog").close();
@@ -339,15 +390,19 @@ function bindStaticEvents() {
 async function bootstrap() {
   bindStaticEvents();
 
-  const [session, catalog, presets] = await Promise.all([
+  const [session, catalog, presets, missions, assemblies] = await Promise.all([
     api.getSession(),
     api.getCatalog(),
-    api.getPresets()
+    api.getPresets(),
+    api.getMissions(),
+    api.getAssemblies()
   ]);
 
   store.catalogItems = catalog.items || [];
   store.catalogById = new Map(store.catalogItems.map((i) => [i.id, i]));
   store.presets = presets || [];
+  store.missions = missions;
+  store.assemblies = assemblies || [];
 
   initCatalogPanel(catalogEl, {
     getItems: () => store.catalogItems,
@@ -363,6 +418,89 @@ async function bootstrap() {
     }
   });
 
+  missionsView = initMissionsPanel(missionsEl, {
+    getSnapshot: () => store.missions,
+    onComplete: async (missionId) => {
+      try {
+        const res = await api.completeMission(missionId);
+        store.missions = res.missions;
+        store.state = res.state;
+        store.hasUnsavedChanges = Boolean(res.state?.hasUnsavedChanges);
+        missionsView.refresh();
+        renderAll();
+        showToast(res.result?.message || "Missão concluída!", res.result?.success ? "success" : "error");
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    },
+    onActivate: async (missionId) => {
+      try {
+        const res = await api.activateMission(missionId);
+        store.missions = res.missions;
+        missionsView.refresh();
+        showToast(res.result?.message || "Missão ativada!", res.result?.success ? "success" : "error");
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    },
+    onClaim: async (missionId) => {
+      try {
+        const res = await api.claimMissionReward(missionId);
+        store.missions = res.missions;
+        store.state = res.state;
+        store.hasUnsavedChanges = Boolean(res.state?.hasUnsavedChanges);
+        missionsView.refresh();
+        renderAll();
+        showToast(res.result?.message || "Recompensa resgatada!", res.result?.success ? "success" : "error");
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    }
+  });
+
+  assembliesView = initAssembliesPanel(assembliesEl, {
+    getAssemblies: () => store.assemblies,
+    getCatalogItems: () => store.catalogItems,
+    getCatalogById: () => store.catalogById,
+    onSpawn: async (asm) => {
+      try {
+        const res = await api.spawnAssembly(asm.id);
+        showToast(res.result?.message || "Montagem iniciada!", res.result?.success ? "success" : "error");
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    },
+    onSpawnCustom: async (bp) => {
+      try {
+        const res = await api.spawnCustomAssembly(bp);
+        showToast(res.result?.message || "Montagem iniciada!", res.result?.success ? "success" : "error");
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    },
+    onSave: async (bp) => {
+      try {
+        await api.saveAssembly(bp);
+        store.assemblies = await api.getAssemblies();
+        assembliesView.refresh();
+        showToast(`Montagem '${bp.name}' salva!`, "success");
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    },
+    onDelete: async (asm) => {
+      try {
+        await api.deleteAssembly(asm.id);
+        store.assemblies = await api.getAssemblies();
+        assembliesView.refresh();
+        showToast(`Montagem '${asm.name}' excluída.`, "success");
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    }
+  });
+  assembliesView.refresh();
+
   applySession(session);
 
   connectLiveUpdates({
@@ -373,6 +511,14 @@ async function bootstrap() {
         store.state = state;
         store.hasUnsavedChanges = Boolean(state.hasUnsavedChanges);
         renderAll();
+        if (store.activeMode === "Realtime") {
+          const missionsVisible = !document.getElementById("right-pane-missions")?.classList.contains("hidden");
+          const nowMs = Date.now();
+          if (missionsVisible || nowMs - lastMissionsRefreshMs > 2500) {
+            lastMissionsRefreshMs = nowMs;
+            refreshMissions().catch(() => {});
+          }
+        }
       }
     },
     onHeartbeatUpdated: (health) => {

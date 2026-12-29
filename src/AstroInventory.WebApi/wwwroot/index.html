@@ -37,19 +37,48 @@
         <div id="backpack-view" class="backpack-stage"></div>
       </section>
 
-      <!-- Right Column: Item Catalog -->
-      <section class="glass-panel catalog-panel" aria-labelledby="catalog-title">
-        <div class="panel-header">
-          <div>
-            <h2 id="catalog-title" class="panel-title">Catálogo de Itens</h2>
-            <p class="panel-subtitle" id="catalog-subtitle">Carregando catálogo...</p>
-          </div>
-          <label class="toggle-chip" id="spawn-near-wrapper" title="No modo Tempo Real, spawna à frente do jogador">
-            <input type="checkbox" id="chk-spawn-near">
-            <span>Perto do jogador</span>
-          </label>
+      <!-- Right Column: Catalog / Missions / Assemblies -->
+      <section class="glass-panel catalog-panel" aria-label="Painel de recursos, missões e montagens">
+        <div class="right-mode-tabs" role="tablist" aria-label="Seção da coluna direita">
+          <button type="button" class="right-tab-btn active" data-right-tab="catalog" role="tab" aria-selected="true">Catálogo</button>
+          <button type="button" class="right-tab-btn" data-right-tab="missions" role="tab" aria-selected="false">Missões</button>
+          <button type="button" class="right-tab-btn" data-right-tab="assemblies" role="tab" aria-selected="false">Montagens</button>
         </div>
-        <div id="catalog-panel" class="catalog-content"></div>
+
+        <div id="right-pane-catalog">
+          <div class="panel-header">
+            <div>
+              <h2 id="catalog-title" class="panel-title">Catálogo de Itens</h2>
+              <p class="panel-subtitle" id="catalog-subtitle">Carregando catálogo...</p>
+            </div>
+            <label class="toggle-chip" id="spawn-near-wrapper" title="No modo Tempo Real, spawna à frente do jogador">
+              <input type="checkbox" id="chk-spawn-near">
+              <span>Perto do jogador</span>
+            </label>
+          </div>
+          <div id="catalog-panel" class="catalog-content"></div>
+        </div>
+
+        <div id="right-pane-missions" class="hidden">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">Missões</h2>
+              <p class="panel-subtitle" id="missions-subtitle">Carregando missões...</p>
+            </div>
+            <button id="btn-complete-all-missions" type="button" class="btn btn-danger-ghost btn-sm">Concluir Todas</button>
+          </div>
+          <div id="missions-panel"></div>
+        </div>
+
+        <div id="right-pane-assemblies" class="hidden">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">Objetos Montados (Assemblies)</h2>
+              <p class="panel-subtitle">Instancia plataformas, armazenamentos e recursos acoplados em múltiplas camadas (Tempo Real)</p>
+            </div>
+          </div>
+          <div id="assemblies-panel"></div>
+        </div>
       </section>
     </main>
 

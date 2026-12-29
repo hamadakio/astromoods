@@ -1,16 +1,18 @@
 using System.Collections.Concurrent;
 using AstroInventory.Core.Abstractions;
 using AstroInventory.Core.Models;
+using AstroInventory.Core.Services;
 using AstroInventory.RealtimeBridge.Ipc;
 using AstroInventory.RealtimeBridge.Options;
 using AstroInventory.RealtimeBridge.Protocol;
 
 namespace AstroInventory.RealtimeBridge;
 
-public sealed class RealtimeInventoryProvider : IInventoryProvider, IDisposable
+public sealed class RealtimeInventoryProvider : IInventoryProvider, IMissionProvider, IDisposable
 {
     private readonly BridgeOptions _options;
     private readonly IItemCatalogService _catalog;
+    private readonly IMissionCatalogService _missionCatalog;
     private readonly IpcDirectoryWatcher _watcher;
     private readonly HeartbeatTracker _heartbeatTracker;
     private readonly Timer _healthCheckTimer;
@@ -18,6 +20,8 @@ public sealed class RealtimeInventoryProvider : IInventoryProvider, IDisposable
     private readonly ConcurrentDictionary<long, TaskCompletionSource<BridgeAckEnvelope>> _pendingAcks = new();
     private long _sequence = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
     private BackpackState _currentState;
+    private MissionsSnapshot _rawMissions;
+    private MissionsSnapshot _currentMissions;
     private readonly object _stateLock = new();
     private bool _disposed;
 
@@ -27,10 +31,11 @@ public sealed class RealtimeInventoryProvider : IInventoryProvider, IDisposable
 
     public BridgeOptions Options => _options;
 
-    public RealtimeInventoryProvider(BridgeOptions options, IItemCatalogService catalog)
+    public RealtimeInventoryProvider(BridgeOptions options, IItemCatalogService catalog, IMissionCatalogService? missionCatalog = null)
     {
         _options = options;
         _catalog = catalog;
+        _missionCatalog = missionCatalog ?? new MissionCatalogService(catalog);
         _heartbeatTracker = new HeartbeatTracker(_options);
         _heartbeatTracker.HealthChanged += (_, status) => HealthChanged?.Invoke(this, status);
 
@@ -41,16 +46,24 @@ public sealed class RealtimeInventoryProvider : IInventoryProvider, IDisposable
             Slots = SlotDefinitions.CreateEmptySlots(),
             DiagnosticNote = $"Aguardando mod UE4SS em '{_options.IpcDirectory}'."
         };
+        _rawMissions = new MissionsSnapshot
+        {
+            Mode = OperationMode.Realtime,
+            DiagnosticNote = "Aguardando lista de missões do UE4SS..."
+        };
+        _currentMissions = _missionCatalog.EnrichSnapshot(_rawMissions, includeCatalogAvailable: _missionCatalog.HasLiveGameCatalog);
 
         _watcher = new IpcDirectoryWatcher(_options);
         _watcher.StateFileChanged += async (_, _) => await RefreshStateFromDiskAsync();
         _watcher.HeartbeatFileChanged += async (_, _) => await RefreshHeartbeatFromDiskAsync();
+        _watcher.MissionsCatalogFileChanged += async (_, _) => await RefreshMissionsCatalogFromDiskAsync();
 
         _healthCheckTimer = new Timer(_ => _heartbeatTracker.Evaluate(), null, 1500, 1500);
 
         // Initial non-blocking read if files already exist
         _ = Task.Run(async () =>
         {
+            await RefreshMissionsCatalogFromDiskAsync();
             await RefreshHeartbeatFromDiskAsync();
             await RefreshStateFromDiskAsync();
         });
@@ -196,6 +209,98 @@ public sealed class RealtimeInventoryProvider : IInventoryProvider, IDisposable
         return SendCommandAsync(cmd, ct);
     }
 
+    // --- IMissionProvider ---
+    public Task<MissionsSnapshot> GetMissionsAsync(CancellationToken ct = default)
+    {
+        lock (_stateLock)
+        {
+            return Task.FromResult(_currentMissions);
+        }
+    }
+
+    public Task<CommandResult> CompleteMissionAsync(string missionId, CancellationToken ct = default) =>
+        SendCommandAsync(new BridgeCommandItem
+        {
+            Action = "CompleteMission",
+            Payload = new Dictionary<string, object?> { ["missionId"] = missionId }
+        }, ct);
+
+    public Task<CommandResult> ActivateMissionAsync(string missionId, CancellationToken ct = default) =>
+        SendCommandAsync(new BridgeCommandItem
+        {
+            Action = "ActivateMission",
+            Payload = new Dictionary<string, object?> { ["missionId"] = missionId }
+        }, ct);
+
+    public Task<CommandResult> ClaimMissionRewardAsync(string missionId, CancellationToken ct = default) =>
+        SendCommandAsync(new BridgeCommandItem
+        {
+            Action = "ClaimMissionReward",
+            Payload = new Dictionary<string, object?> { ["missionId"] = missionId }
+        }, ct);
+
+    public Task<CommandResult> CompleteAllMissionsAsync(CancellationToken ct = default) =>
+        SendCommandAsync(new BridgeCommandItem
+        {
+            Action = "CompleteAllMissions",
+            Payload = new Dictionary<string, object?>()
+        }, ct);
+
+    // --- Recursive Assembly Spawning ---
+    public Task<CommandResult> SpawnAssemblyAsync(AssemblyBlueprint blueprint, CancellationToken ct = default)
+    {
+        var resolvedRoot = ResolveAssemblyNode(blueprint.Root);
+        if (resolvedRoot is null)
+        {
+            return Task.FromResult(new CommandResult(
+                Guid.NewGuid().ToString(),
+                false,
+                $"Item raiz '{blueprint.Root.ItemId}' não encontrado no catálogo.",
+                "ROOT_ITEM_NOT_FOUND"));
+        }
+
+        return SendCommandAsync(new BridgeCommandItem
+        {
+            Action = "SpawnAssembly",
+            Payload = new Dictionary<string, object?>
+            {
+                ["assemblyId"] = blueprint.Id,
+                ["name"] = blueprint.Name,
+                ["root"] = resolvedRoot
+            }
+        }, ct);
+    }
+
+    private Dictionary<string, object?>? ResolveAssemblyNode(AssemblyNode node)
+    {
+        var item = _catalog.GetById(node.ItemId);
+        if (item is null) return null;
+
+        var fillItem = !string.IsNullOrWhiteSpace(node.FillAllSubslotsWithItemId)
+            ? _catalog.GetById(node.FillAllSubslotsWithItemId)
+            : null;
+
+        var resolvedChildren = new List<Dictionary<string, object?>>();
+        foreach (var child in node.Children ?? new())
+        {
+            var r = ResolveAssemblyNode(child);
+            if (r is not null) resolvedChildren.Add(r);
+        }
+
+        return new Dictionary<string, object?>
+        {
+            ["itemId"] = item.Id,
+            ["displayName"] = item.NamePt,
+            ["itemTypePath"] = item.ItemTypePath,
+            ["blueprintPath"] = item.BlueprintPath,
+            ["tier"] = item.Tier,
+            ["slotName"] = node.SlotName,
+            ["fillAllSubslotsWithItemTypePath"] = fillItem?.ItemTypePath,
+            ["fillAllSubslotsWithBlueprintPath"] = fillItem?.BlueprintPath,
+            ["children"] = resolvedChildren
+        };
+    }
+
     private async Task<CommandResult> SendCommandAsync(BridgeCommandItem command, CancellationToken ct)
     {
         var seq = Interlocked.Increment(ref _sequence);
@@ -262,9 +367,28 @@ public sealed class RealtimeInventoryProvider : IInventoryProvider, IDisposable
         if (snapshot is null) return;
 
         var mapped = MapSnapshot(snapshot);
+        var missionsList = snapshot.Missions ?? new List<MissionInfo>();
+        var rawMissionsSnap = new MissionsSnapshot
+        {
+            Mode = OperationMode.Realtime,
+            Missions = missionsList,
+            ActiveCount = missionsList.Count(m => m.Status == MissionStatus.Active),
+            CompletedCount = missionsList.Count(m => m.Status == MissionStatus.Completed),
+            AvailableCount = missionsList.Count(m => m.Status == MissionStatus.Available),
+            TotalCount = missionsList.Count,
+            DiagnosticNote = snapshot.World.InGameplay
+                ? (_missionCatalog.HasLiveGameCatalog
+                    ? $"Sincronizado em tempo real via UE4SS • Catálogo completo ({_missionCatalog.Count} missões)."
+                    : "Sincronizado via UE4SS • Pressione 'Atualizar' ou Ctrl+R no jogo para importar descrições e recompensas.")
+                : "Entre em um save no Astroneer para gerenciar missões em tempo real."
+        };
+        var includeAvailable = snapshot.World.InGameplay || _missionCatalog.HasLiveGameCatalog;
+        var enrichedMissions = _missionCatalog.EnrichSnapshot(rawMissionsSnap, includeCatalogAvailable: includeAvailable);
         lock (_stateLock)
         {
             _currentState = mapped;
+            _rawMissions = rawMissionsSnap;
+            _currentMissions = enrichedMissions;
         }
 
         if (snapshot.LastAck is not null)
@@ -278,6 +402,25 @@ public sealed class RealtimeInventoryProvider : IInventoryProvider, IDisposable
         }
 
         StateChanged?.Invoke(this, mapped.Clone());
+    }
+
+    public async Task RefreshMissionsCatalogFromDiskAsync(CancellationToken ct = default)
+    {
+        if (_disposed) return;
+
+        var doc = await AtomicJsonFileStore.ReadWithRetryAsync<MissionCatalogDocument>(_options.MissionsCatalogFilePath, ct);
+        if (doc is null || doc.Missions.Count == 0) return;
+
+        _missionCatalog.UpdateFromLiveCatalog(doc);
+
+        BackpackState notifyState;
+        lock (_stateLock)
+        {
+            _currentMissions = _missionCatalog.EnrichSnapshot(_rawMissions, includeCatalogAvailable: true);
+            notifyState = _currentState.Clone();
+        }
+
+        StateChanged?.Invoke(this, notifyState);
     }
 
     public async Task RefreshHeartbeatFromDiskAsync(CancellationToken ct = default)

@@ -53,5 +53,17 @@ export const api = {
   createBackup: (filePath = null, summary = null) =>
     requestJson("/api/saves/backups", { method: "POST", body: JSON.stringify({ filePath, summary }) }),
   restoreBackup: (savePath, backupPath) =>
-    requestJson("/api/saves/restore", { method: "POST", body: JSON.stringify({ savePath, backupPath }) })
+    requestJson("/api/saves/restore", { method: "POST", body: JSON.stringify({ savePath, backupPath }) }),
+
+  getMissions: () => requestJson("/api/missions"),
+  completeMission: (missionId) => requestJson(`/api/missions/${encodeURIComponent(missionId)}/complete`, { method: "POST" }),
+  activateMission: (missionId) => requestJson(`/api/missions/${encodeURIComponent(missionId)}/activate`, { method: "POST" }),
+  claimMissionReward: (missionId) => requestJson(`/api/missions/${encodeURIComponent(missionId)}/claim`, { method: "POST" }),
+  completeAllMissions: () => requestJson("/api/missions/complete-all", { method: "POST" }),
+
+  getAssemblies: () => requestJson("/api/assemblies"),
+  saveAssembly: (blueprint) => requestJson("/api/assemblies", { method: "POST", body: JSON.stringify(blueprint) }),
+  deleteAssembly: (id) => requestJson(`/api/assemblies/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  spawnAssembly: (id) => requestJson(`/api/assemblies/${encodeURIComponent(id)}/spawn`, { method: "POST" }),
+  spawnCustomAssembly: (blueprint) => requestJson("/api/assemblies/spawn-custom", { method: "POST", body: JSON.stringify(blueprint) })
 };
